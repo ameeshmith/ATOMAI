@@ -18,6 +18,12 @@ from .python_engine import (
     run_outlier_detection,
     run_trend_and_forecast,
 )
+from .domain_engine import (
+    run_benford_audit,
+    run_crm_retention_analysis,
+    run_reconciliation_check,
+    run_tax_compliance_scan,
+)
 
 
 # In-memory live workflow progress store for real-time Agent Activity Panel polling
@@ -60,6 +66,7 @@ class AgentState(TypedDict):
     dataset_id: str
     table_name: str
     question: str
+    persona: str
     profile: DatasetProfile
     history: list[dict[str, str]]
     job_id: Optional[str]
@@ -125,7 +132,7 @@ def _pick_column_from_question(question: str, candidates: list[str], default: Op
 
 
 def _deterministic_operation_and_sql(
-    question: str, profile: DatasetProfile
+    question: str, profile: DatasetProfile, persona: str = "general"
 ) -> tuple[str, Optional[str], dict[str, Any]]:
     """Schema-aware deterministic planner for Demo Mode (no API key required)."""
     q = question.lower()
@@ -136,6 +143,18 @@ def _deterministic_operation_and_sql(
         profile.categorical_columns[0] if profile.categorical_columns else None,
     )
     date_col = profile.datetime_columns[0] if profile.datetime_columns else None
+
+    if any(w in q for w in ("benford", "first digit", "digit audit", "fraud")):
+        return "benford_audit", None, {"amount_col": metric}
+
+    if any(w in q for w in ("reconcil", "mismatch", "duplicate invoice", "ledger", "round number", "audit")):
+        return "reconciliation_check", None, {}
+
+    if any(w in q for w in ("repeat customer", "retention", "crm", "customer tier", "top customer", "churn")):
+        return "crm_retention", None, {}
+
+    if any(w in q for w in ("tax", "gst", "vat", "jurisdiction", "place of supply", "compliance", "missing city")):
+        return "tax_compliance", None, {}
 
     if any(w in q for w in ("correlat", "relationship between", "heatmap", "associated")):
         return "correlation_analysis", None, {"target_col": metric}
@@ -225,7 +244,7 @@ def build_analytics_graph():
         state["mode"] = mode
 
         if llm is None:
-            op, sql, params = _deterministic_operation_and_sql(question, profile)
+            op, sql, params = _deterministic_operation_and_sql(question, profile, state.get("persona", "general"))
             state["operation_type"] = op
             state["sql_query"] = sql
             state["python_result"] = params
@@ -242,7 +261,15 @@ def build_analytics_graph():
         history_text = "\n".join(
             f"{m['role'].upper()}: {m['content'][:300]}" for m in state["history"][-6:]
         )
-        prompt = f"""You are Atom AI, an expert data analyst.
+        persona_map = {
+            "general": "an expert data analyst",
+            "business": "a senior Business Analyst focusing on margins, KPIs, and revenue drivers",
+            "crm": "a CRM Analyst focusing on customer retention, repeat purchase rate, and top accounts",
+            "accounting": "a Chartered Accountant (CA) & Auditor focusing on ledger reconciliation, Benford's Law, duplicates, and round-number flags",
+            "tax": "a Sales Tax / GST / VAT Practitioner focusing on taxable values, jurisdiction/place-of-supply completeness, and rate anomalies",
+        }
+        role_desc = persona_map.get(state.get("persona", "general"), persona_map["general"])
+        prompt = f"""You are Atom AI, acting as {role_desc}.
 Dataset: {profile.name} ({profile.row_count} rows, table name is `dataset`)
 Schema:
 {chr(10).join(schema_lines)}
@@ -257,6 +284,10 @@ Choose ONE operation_type from:
 - correlation_analysis (for relationships/correlations between numeric variables)
 - outlier_detection (for anomalies, unusual values, outliers)
 - trend_forecast (for time-series trend + future forecast)
+- benford_audit (for Benford's Law first-digit audit on financial/invoice amounts)
+- reconciliation_check (for duplicate IDs, arithmetic reconciliation, and round-number audit flags)
+- crm_retention (for customer repeat rate, order frequency, and top customer tiers)
+- tax_compliance (for jurisdiction/region taxable breakdown and missing place-of-supply checks)
 - dataset_summary (for overall dataset summary/EDA)
 
 Respond strictly in valid JSON with keys:
@@ -352,6 +383,37 @@ Rules for DuckDB SQL:
                     series = tf_res.get("series", [])
                     state["table_columns"] = ["period", "actual", "trend", "forecast"]
                     state["table_data"] = series
+                elif op == "benford_audit":
+                    ben = run_benford_audit(df, amount_col=params.get("amount_col") or params.get("metric_col"))
+                    state["python_result"] = ben
+                    rows_b = ben.get("rows", [])
+                    if rows_b:
+                        state["table_columns"] = ["digit", "actual_pct", "expected_pct", "deviation_pct", "count"]
+                        state["table_data"] = rows_b
+                elif op == "reconciliation_check":
+                    rec = run_reconciliation_check(df)
+                    state["python_result"] = rec
+                    state["table_columns"] = ["check", "count"]
+                    state["table_data"] = [
+                        {"check": "Total Rows Audited", "count": rec["total_rows"]},
+                        {"check": "Duplicate IDs", "count": rec["duplicate_ids"]},
+                        {"check": "Arithmetic Mismatches", "count": rec["arithmetic_mismatches"]},
+                        {"check": "Round-Number Entries", "count": rec["round_number_entries"]},
+                    ]
+                elif op == "crm_retention":
+                    crm = run_crm_retention_analysis(df)
+                    state["python_result"] = crm
+                    top_c = crm.get("top_customers", [])
+                    if top_c:
+                        state["table_columns"] = list(top_c[0].keys())
+                        state["table_data"] = top_c
+                elif op == "tax_compliance":
+                    tax = run_tax_compliance_scan(df)
+                    state["python_result"] = tax
+                    bd = tax.get("breakdown", [])
+                    if bd:
+                        state["table_columns"] = ["jurisdiction", "transactions", "taxable_total", "share_pct"]
+                        state["table_data"] = bd
                 else:
                     # dataset_summary
                     metric = params.get("metric_col") or _pick_primary_metric(profile)
@@ -419,6 +481,34 @@ Rules for DuckDB SQL:
                         y_keys=[ChartSeries(key=target, label=target.replace("_", " ").title(), color=PALETTE[4])],
                         data=rows,
                     )
+            elif op == "benford_audit" and py_res.get("rows"):
+                chart = ChartSpec(
+                    chart_type="bar",
+                    title=f"Benford's Law Audit ({py_res.get('target_column', 'amount')})",
+                    x_key="digit",
+                    y_keys=[
+                        ChartSeries(key="actual_pct", label="Actual %", color=PALETTE[1]),
+                        ChartSeries(key="expected_pct", label="Benford Expected %", color=PALETTE[0]),
+                    ],
+                    data=py_res["rows"],
+                )
+            elif op == "tax_compliance" and py_res.get("breakdown"):
+                chart = ChartSpec(
+                    chart_type="bar",
+                    title="Taxable Value by Jurisdiction",
+                    x_key="jurisdiction",
+                    y_keys=[ChartSeries(key="taxable_total", label="Taxable Total", color=PALETTE[1])],
+                    data=py_res["breakdown"],
+                )
+            elif op == "crm_retention" and py_res.get("top_customers"):
+                ccol = py_res.get("customer_column", "customer_id")
+                chart = ChartSpec(
+                    chart_type="bar",
+                    title="Top Customers by Total Spend",
+                    x_key=ccol,
+                    y_keys=[ChartSeries(key="total_spend", label="Total Spend", color=PALETTE[2])],
+                    data=py_res["top_customers"],
+                )
             elif state["table_data"] and state["table_columns"]:
                 chart = build_chart_from_sql_result(
                     state["table_columns"],
@@ -584,6 +674,42 @@ def _build_deterministic_explanation(
         ]
         return answer, insights, followups
 
+    if op == "benford_audit":
+        if "error" in py_res:
+            return py_res["error"], [], followups
+        flag = "Deviations exceed 5%, warranting closer voucher review." if py_res.get("audit_flag") else "Digit distribution aligns closely with Benford's Law."
+        answer = (
+            f"Benford's Law first-digit audit on '{py_res.get('target_column')}' ({py_res.get('sample_size', 0):,} records) "
+            f"found max deviation at digit {py_res.get('max_deviation_digit')} ({py_res.get('max_deviation_pct'):+.2f}%). {flag}"
+        )
+        return answer, [f"Max deviation: digit {py_res.get('max_deviation_digit')} ({py_res.get('max_deviation_pct'):+.2f}%)"], followups
+
+    if op == "reconciliation_check":
+        answer = (
+            f"Audit across {py_res.get('total_rows', 0):,} rows found {py_res.get('duplicate_ids', 0):,} duplicate IDs, "
+            f"{py_res.get('arithmetic_mismatches', 0):,} line-item calculation mismatches, and "
+            f"{py_res.get('round_number_entries', 0):,} exact round-hundred entries."
+        )
+        return answer, [f"Duplicate IDs: {py_res.get('duplicate_ids', 0)}", f"Arithmetic mismatches: {py_res.get('arithmetic_mismatches', 0)}"], followups
+
+    if op == "crm_retention":
+        if "error" in py_res:
+            return py_res["error"], [], followups
+        answer = (
+            f"Analyzed {py_res.get('total_customers', 0):,} unique accounts: {py_res.get('repeat_customers', 0):,} "
+            f"are repeat customers ({py_res.get('repeat_rate_pct', 0)}% repeat rate), averaging "
+            f"{py_res.get('avg_orders_per_customer', 0)} orders per customer."
+        )
+        return answer, [f"Repeat rate: {py_res.get('repeat_rate_pct', 0)}%", f"Avg orders/customer: {py_res.get('avg_orders_per_customer', 0)}"], followups
+
+    if op == "tax_compliance":
+        answer = (
+            f"Place-of-supply compliance scan across {py_res.get('total_rows', 0):,} records detected "
+            f"{py_res.get('missing_region_rows', 0):,} rows missing region/state and "
+            f"{py_res.get('missing_city_rows', 0):,} rows missing city."
+        )
+        return answer, [f"Missing city: {py_res.get('missing_city_rows', 0)} rows", f"Missing region: {py_res.get('missing_region_rows', 0)} rows"], followups
+
     if op == "dataset_summary":
         answer = (
             f"{profile.name} contains {profile.row_count:,} rows and {profile.column_count} columns "
@@ -649,6 +775,7 @@ def run_analytics_workflow(
     profile: DatasetProfile,
     history: list[dict[str, str]],
     job_id: Optional[str] = None,
+    persona: str = "general",
 ) -> dict[str, Any]:
     """Execute the LangGraph analytics workflow end-to-end."""
     start = time.perf_counter()
@@ -658,6 +785,7 @@ def run_analytics_workflow(
         "dataset_id": dataset_id,
         "table_name": table_name,
         "question": question,
+        "persona": persona,
         "profile": profile,
         "history": history,
         "job_id": job_id,

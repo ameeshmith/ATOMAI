@@ -93,6 +93,7 @@ class ChatRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000)
     conversation_id: Optional[str] = None
     job_id: Optional[str] = None
+    persona: Literal["general", "business", "crm", "accounting", "tax"] = "general"
 
 
 class ChatResponse(BaseModel):

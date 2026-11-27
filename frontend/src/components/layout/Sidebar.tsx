@@ -35,14 +35,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
   ];
 
   return (
-    <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-white/[0.07] bg-black/30 backdrop-blur-xl">
-      <div className="flex h-14 items-center justify-between border-b border-white/[0.07] px-4">
+    <aside className="flex h-screen w-56 shrink-0 flex-col border-r border-white/[0.08] bg-zinc-900/45 backdrop-blur-xl">
+      <div className="flex h-14 items-center justify-between border-b border-white/[0.08] px-4">
         <button
           type="button"
           onClick={onBackToLanding}
-          className="font-mono text-sm font-medium tracking-tight text-white transition hover:opacity-75"
+          className="font-mono text-sm tracking-tight text-zinc-100 transition hover:opacity-75"
         >
-          AtomAI
+          atomai
         </button>
         <button
           type="button"

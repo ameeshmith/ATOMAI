@@ -15,7 +15,8 @@ interface DashboardPageProps {
   onBackToLanding: () => void;
 }
 
-const glass = 'rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl';
+const glass =
+  'rounded-xl border border-white/[0.10] bg-zinc-800/35 backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]';
 const row = 'flex items-center justify-between px-4 py-3 transition hover:bg-white/[0.04]';
 
 const fade = {

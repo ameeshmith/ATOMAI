@@ -11,13 +11,13 @@
   html {
     scroll-behavior: smooth;
     -webkit-font-smoothing: antialiased;
-    background-color: #0B0B0C;
+    background-color: #0E0E12;
     color: #F4F4F5;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #0B0B0C;
+    background-color: #0E0E12;
     color: #F4F4F5;
   }
 

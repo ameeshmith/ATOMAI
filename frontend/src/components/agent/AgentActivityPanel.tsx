@@ -21,9 +21,8 @@ export const AgentActivityPanel: React.FC<AgentActivityPanelProps> = ({ steps, i
       <div className="mb-3 flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              isRunning ? 'animate-pulse bg-[#D4FF3F]' : 'bg-[#D4FF3F]'
-            }`}
+            className={`h-1.5 w-1.5 rounded-full ${isRunning ? 'animate-pulse bg-[#D4FF3F]' : 'bg-[#D4FF3F]'
+              }`}
           />
           <h4 className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#666] dark:text-[#888]">
             agent_execution
@@ -51,13 +50,12 @@ export const AgentActivityPanel: React.FC<AgentActivityPanelProps> = ({ steps, i
             </div>
             <div className="min-w-0 flex-1">
               <div
-                className={`text-xs ${
-                  step.status === 'pending'
+                className={`text-xs ${step.status === 'pending'
                     ? 'text-[#aaa] dark:text-[#444]'
                     : step.status === 'error'
                       ? 'text-red-500'
                       : 'text-black dark:text-[#d4d4d4]'
-                }`}
+                  }`}
               >
                 {step.label}
               </div>

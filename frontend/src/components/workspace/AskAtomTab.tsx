@@ -19,16 +19,55 @@ interface AskAtomTabProps {
   onAnalysisComplete?: () => void;
 }
 
-const SUGGESTED_QUESTIONS = [
-  'Which category generates the most revenue?',
-  'Show monthly revenue trend',
-  'Identify unusual values',
-  'What are the strongest correlations?',
-  'Give me a summary of this dataset',
-  'Forecast revenue for the next 3 months',
-];
+const PERSONA_PROMPTS: Record<string, { label: string; prompts: string[] }> = {
+  general: {
+    label: 'Data Analyst',
+    prompts: [
+      'Which category generates the most revenue?',
+      'Show monthly revenue trend',
+      'Identify unusual values',
+      'What are the strongest correlations?',
+      'Forecast revenue for the next 3 months',
+    ],
+  },
+  business: {
+    label: 'Business Analyst',
+    prompts: [
+      'Which category generates the most revenue?',
+      'Compare average revenue by region',
+      'Show monthly revenue trend',
+      'Give me a summary of this dataset',
+    ],
+  },
+  crm: {
+    label: 'CRM Analyst',
+    prompts: [
+      'What is our repeat customer rate and top customers?',
+      'Compare revenue by region',
+      'Identify unusual customer orders',
+    ],
+  },
+  accounting: {
+    label: 'CA / Accountant',
+    prompts: [
+      "Run Benford's Law first-digit audit on revenue",
+      'Check invoice reconciliation and duplicate IDs',
+      'Identify unusual values',
+    ],
+  },
+  tax: {
+    label: 'Tax / GST',
+    prompts: [
+      'Check place-of-supply compliance and missing cities',
+      'Show taxable revenue breakdown by region',
+      'Check invoice reconciliation and duplicate IDs',
+    ],
+  },
+};
 
 export const AskAtomTab: React.FC<AskAtomTabProps> = ({ datasetId, onAnalysisComplete }) => {
+  const [persona, setPersona] = useState<string>('general');
+  const SUGGESTED_QUESTIONS = PERSONA_PROMPTS[persona]?.prompts || PERSONA_PROMPTS.general.prompts;
   const [messages, setMessages] = useState<ConversationMessage[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [input, setInput] = useState('');
@@ -97,6 +136,7 @@ export const AskAtomTab: React.FC<AskAtomTabProps> = ({ datasetId, onAnalysisCom
         question: q,
         conversation_id: conversationId,
         job_id: jobId,
+        persona,
       });
 
       setConversationId(resp.conversation_id);
@@ -319,6 +359,22 @@ export const AskAtomTab: React.FC<AskAtomTabProps> = ({ datasetId, onAnalysisCom
           }}
           className="border-t border-[#e5e5e5] bg-[#fafafa] p-3 dark:border-white/[0.08] dark:bg-white/[0.02]"
         >
+          <div className="mb-2 flex flex-wrap items-center gap-1.5">
+            {Object.entries(PERSONA_PROMPTS).map(([key, cfg]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setPersona(key)}
+                className={`rounded px-2 py-0.5 font-mono text-[10px] transition ${
+                  persona === key
+                    ? 'bg-[#D4FF3F] font-medium text-black'
+                    : 'border border-white/[0.08] text-zinc-400 hover:text-white'
+                }`}
+              >
+                {cfg.label}
+              </button>
+            ))}
+          </div>
           <div className="flex items-center gap-2">
             <input
               type="text"

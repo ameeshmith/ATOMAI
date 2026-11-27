@@ -93,6 +93,7 @@ def chat_with_dataset(req: ChatRequest, db: Session = Depends(get_db)):
         profile=profile,
         history=history,
         job_id=req.job_id,
+        persona=req.persona,
     )
 
     chart_obj: Optional[ChartSpec] = result.get("chart")

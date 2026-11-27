@@ -71,6 +71,7 @@ export const analyticsApi = {
     question: string;
     conversation_id?: string | null;
     job_id?: string;
+    persona?: string;
   }): Promise<ChatResponse> => {
     const { data } = await api.post<ChatResponse>('/analytics/chat', payload);
     return data;

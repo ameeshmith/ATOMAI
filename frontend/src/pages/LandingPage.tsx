@@ -156,7 +156,8 @@ const reveal = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] as const } },
 };
 
-const glass = 'border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl';
+const glass =
+  'border border-white/[0.10] bg-zinc-800/35 backdrop-blur-xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]';
 
 /* ---------------------------------- How We Work (scroll-scrubbed) ---------------------------------- */
 
@@ -281,11 +282,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onStartAnalysing }) =>
       />
 
       {/* Navbar */}
-      <nav className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#0B0B0C]/60 backdrop-blur-xl">
+      <nav className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#141419]/65 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-6">
-          <a href="#" className="flex items-center gap-2 text-sm font-semibold tracking-tight text-white">
-            <span className="h-2 w-2 rounded-full bg-[#D4FF3F] shadow-[0_0_12px_#D4FF3F]" />
-            AtomAI
+          <a href="#" className="font-mono text-sm tracking-tight text-zinc-100">
+            atomai
           </a>
 
           <div className="hidden items-center gap-8 text-[13px] text-zinc-400 md:flex">
@@ -298,7 +298,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onStartAnalysing }) =>
           <button
             type="button"
             onClick={onStartAnalysing}
-            className="rounded-md bg-[#D4FF3F] px-3.5 py-1.5 text-[13px] font-medium text-black transition hover:bg-[#c4ef2f]"
+            className="rounded-md border border-white/15 bg-zinc-800/70 px-3.5 py-1.5 font-mono text-xs text-zinc-100 backdrop-blur-md transition hover:border-[#D4FF3F]/60 hover:text-[#D4FF3F]"
           >
             Start Analysing
           </button>
