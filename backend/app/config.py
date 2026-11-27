@@ -1,12 +1,13 @@
 """Application configuration and environment settings."""
 
+import os
 from pathlib import Path
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
+DATA_DIR = Path("/tmp/atomai_data") if os.environ.get("VERCEL") else (BASE_DIR / "data")
 UPLOADS_DIR = DATA_DIR / "uploads"
 REPORTS_DIR = DATA_DIR / "reports"
 SQLITE_PATH = DATA_DIR / "atomai.db"
