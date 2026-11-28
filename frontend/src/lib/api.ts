@@ -13,7 +13,14 @@ import type {
   WorkflowStep,
 } from '../types';
 
-const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const envUrl = import.meta.env.VITE_API_URL as string | undefined;
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+const API_BASE =
+  envUrl && (isLocalHost || (!envUrl.includes('127.0.0.1') && !envUrl.includes('localhost')))
+    ? envUrl
+    : '/api';
 
 export const api = axios.create({
   baseURL: API_BASE,
