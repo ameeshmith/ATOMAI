@@ -45,10 +45,12 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
   const [profile, setProfile] = useState<DatasetProfile | null>(null);
   const [insights, setInsights] = useState<InsightItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     setLoading(true);
+    setLoadError(null);
     Promise.all([
       datasetApi.get(datasetId),
       datasetApi.profile(datasetId),
@@ -58,6 +60,12 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
         setDataset(ds);
         setProfile(prof);
         setInsights(ins);
+      })
+      .catch((err: unknown) => {
+        const msg =
+          (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+          (err instanceof Error ? err.message : 'Failed to load dataset workspace.');
+        setLoadError(msg);
       })
       .finally(() => setLoading(false));
   }, [datasetId]);
@@ -83,11 +91,28 @@ export const WorkspacePage: React.FC<WorkspacePageProps> = ({
     { id: 'sql', label: 'SQL Queries', icon: Code2 },
   ];
 
-  if (loading || !dataset || !profile) {
+  if (loading) {
     return (
       <div className="flex h-96 items-center justify-center font-mono text-xs text-zinc-500">
         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
         loading workspace...
+      </div>
+    );
+  }
+
+  if (loadError || !dataset || !profile) {
+    return (
+      <div className="flex h-96 flex-col items-center justify-center gap-4 text-center">
+        <p className="font-mono text-xs text-red-400">
+          {loadError || 'Dataset not found on this serverless instance.'}
+        </p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="rounded-md border border-white/15 bg-zinc-900/60 px-4 py-2 font-mono text-xs text-zinc-200 hover:bg-white/10"
+        >
+          Back to Overview
+        </button>
       </div>
     );
   }
